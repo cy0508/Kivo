@@ -47,7 +47,8 @@ export function checkBaseUrl(input: string | undefined): UrlCheck {
   const isLocal =
     url.hostname === "127.0.0.1" ||
     url.hostname === "localhost" ||
-    url.hostname === "::1" ||
+    // WHATWG URL.hostname keeps brackets around IPv6 literals.
+    url.hostname === "[::1]" ||
     url.hostname.endsWith(".local");
   if (url.protocol === "http:" && !isLocal) {
     return {

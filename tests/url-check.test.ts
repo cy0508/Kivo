@@ -31,6 +31,12 @@ describe("rejects the mistakes people make", () => {
   it("a non-http protocol", () => {
     expect(checkBaseUrl("file:///etc/passwd").ok).toBe(false);
   });
+
+  it("plain http to a remote IPv6 host", () => {
+    const r = checkBaseUrl("http://[2001:db8::1]:11434/v1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.kind).toBe("insecure");
+  });
 });
 
 describe("accepts what should work", () => {
@@ -53,5 +59,13 @@ describe("accepts what should work", () => {
 
   it("a URL with a path prefix", () => {
     expect(checkBaseUrl("https://gw.example.com/openai/v1").ok).toBe(true);
+  });
+
+  it("plain http to IPv6 loopback [::1]", () => {
+    expect(checkBaseUrl("http://[::1]:11434").ok).toBe(true);
+    expect(checkBaseUrl("http://[0:0:0:0:0:0:0:1]:11434").ok).toBe(true);
+    const r = checkBaseUrl("http://[::1]:11434/v1/");
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.normalized).toBe("http://[::1]:11434/v1");
   });
 });
