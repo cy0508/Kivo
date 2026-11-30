@@ -18,6 +18,10 @@ server/.build/
 build/ws-demo/
 build/*.png
 
+# 打包图标是构建输入，必须入库；否则 npm run dist:win 会缺图标
+!build/app-icon.png
+!build/icon.png
+
 # 组件实验室：lab/components 与 lab/*.mjs / lab.css / README 要进版本，
 # 只有构建产物和每个组件的 out 需要忽略。
 lab/out/
@@ -37,4 +41,3 @@ lab/out/
 # 排查过程留下的日志
 *.log
 !test-baseline.log
-
