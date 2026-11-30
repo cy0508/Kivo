@@ -16,4 +16,13 @@ describe("safeExportFilename", () => {
     expect(safeExportFilename("course:plan?.ics")).toBe("course-plan-.ics");
     expect(safeExportFilename("x".repeat(400)).length).toBeLessThanOrEqual(120);
   });
+
+  it("avoids Windows-reserved device names", () => {
+    expect(safeExportFilename("CON")).toBe("kivo-calendar.ics");
+    expect(safeExportFilename("nul.ics")).toBe("kivo-calendar.ics");
+    expect(safeExportFilename("COM1.schedule.ics")).toBe("kivo-calendar.ics");
+    expect(safeExportFilename("lpt9")).toBe("kivo-calendar.ics");
+    expect(safeExportFilename("console.ics")).toBe("console.ics");
+    expect(safeExportFilename("com10.ics")).toBe("com10.ics");
+  });
 });
