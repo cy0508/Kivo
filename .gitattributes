@@ -1,0 +1,31 @@
+# 统一换行符：仓库内一律 LF，检出时由各平台自行转换
+* text=auto eol=lf
+
+# 源码
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.css   text eol=lf
+*.html  text eol=lf
+*.md    text eol=lf
+
+# Windows 脚本保留 CRLF，避免 cmd 解析异常
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# 二进制
+*.png   binary
+*.ico   binary
+*.bmp   binary
+*.exe   binary
+*.zip   binary
+
+# 语言统计：文档与实验室产物不计入代码行数
+docs/*        linguist-documentation
+lab/**        linguist-documentation
+*.md          linguist-documentation

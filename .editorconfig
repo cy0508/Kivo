@@ -1,0 +1,22 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+[*.{ts,tsx,js,mjs,jsx,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+# 中文文档里行尾空格有时用于强制换行，交给作者决定
+trim_trailing_whitespace = false
+
+[*.{css,html}]
+indent_size = 2
+
+[*.nsi]
+indent_style = space
+indent_size = 2
