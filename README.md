@@ -127,7 +127,7 @@ scripts/        构建、打包、诊断与截图脚本
 
 ## 参与贡献
 
-欢迎提交 Issue 与 Pull Request。开始之前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 Issue。
+欢迎提交 Issue 与 Pull Request。开始之前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开 Issue。
 
 ## 许可证
 
