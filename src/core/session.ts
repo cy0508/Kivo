@@ -50,6 +50,17 @@ export class SessionStore {
   private readonly headerFlushedAt = new Map<string, number>();
 
   /**
+   * Last timestamp this process stamped onto a header.
+   *
+   * Touches must be strictly increasing. Two messages sent within the same
+   * millisecond otherwise share an `updatedAt`, and `list()` falls back to the
+   * id tie-break — putting the older conversation on top of the sidebar. The
+   * in-memory order is what the user sees immediately after sending, so it has
+   * to be right even when the clock is too coarse to separate the two writes.
+   */
+  private lastTouchMs = 0;
+
+  /**
    * File size this process last left each session at.
    *
    * Used to detect an out-of-band write without stat-ing on every append: a
@@ -181,7 +192,10 @@ export class SessionStore {
     const meta = this.readMeta(id);
     if (!meta) return;
 
-    const next: SessionMeta = { ...meta, updatedAt: new Date().toISOString() };
+    // Strictly increasing, so two sends in the same millisecond still reorder.
+    const stamp = Math.max(Date.now(), this.lastTouchMs + 1);
+    this.lastTouchMs = stamp;
+    const next: SessionMeta = { ...meta, updatedAt: new Date(stamp).toISOString() };
 
     // The in-memory header is updated immediately so the sidebar reorders the
     // moment a message is sent. Only the disk write is throttled: rewriting the
