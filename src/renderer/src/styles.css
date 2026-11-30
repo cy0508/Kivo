@@ -1,0 +1,253 @@
+/**
+ * Base layer — box model, html/body/#root shell, and the selection contract.
+ *
+ * Mirrors PI-Desktop’s base.css. The renderer is an app shell, not a document:
+ * chrome is unselectable and document-like surfaces opt back in. Colour, type and
+ * radius tokens live in themes.css (generated); this file only consumes them, so
+ * nothing here can drift from the palette or stop following --font-scale.
+ */
+
+* { box-sizing: border-box; }
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  /*
+   * App shell, not a document: panes scroll internally. Without this, any
+   * transient overflow puts a scrollbar on the page itself.
+   */
+  overflow: hidden;
+  background: var(--ds-bg-primary);
+  color: var(--ds-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /*
+   * Keep chrome from leaving an accidental text highlight while it is dragged.
+   * Document-like surfaces opt back in below.
+   */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/*
+ * Native select menus are rendered outside the page box by Chromium on some
+ * platforms (notably Windows). Keep both the trigger and its opened list on the
+ * active theme instead of relying on the OS default palette.
+ */
+select {
+  color-scheme: inherit;
+  background-color: var(--ds-bg-elevated-opaque);
+  color: var(--ds-text-primary);
+}
+
+select option,
+select optgroup {
+  background-color: var(--ds-bg-elevated-opaque);
+  color: var(--ds-text-primary);
+}
+
+/*
+ * Preserve editing and copy affordances inside the non-selectable shell.
+ * `-webkit-user-select` is required by the Chromium runtime used by Electron.
+ */
+input,
+textarea,
+select,
+[contenteditable],
+.selectable,
+.msg-text,
+.prose,
+.tool-row-content,
+pre,
+code {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Controls inside a copyable surface stay inert while the text is copyable. */
+button,
+[role="button"],
+.msg-actions {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+button:disabled,
+input:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 1.5px solid color-mix(in oklab, var(--ds-accent) 80%, transparent);
+  outline-offset: 2px;
+}
+
+/*
+ * Theme-aware text selection keeps the monochrome accent contract on copyable
+ * surfaces (transcript, code, inputs). Chrome stays non-selectable.
+ */
+::selection {
+  background: color-mix(in oklab, var(--ds-text-primary) 18%, transparent);
+  color: var(--ds-text-primary);
+}
+
+html {
+  caret-color: var(--ds-text-primary);
+  accent-color: var(--ds-accent);
+}
+
+/*
+ * Scrollbars are quiet at rest: 6px, trackless, thumb transparent. The thumb
+ * appears while the pointer is over the owning scroll region, the region holds
+ * keyboard focus, or the region is scrolling. A permanently visible scrollbar in
+ * a dark UI reads as a permanent seam.
+ */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+:hover::-webkit-scrollbar-thumb,
+:focus-within::-webkit-scrollbar-thumb,
+[data-scrolling]::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--ds-text-primary) 16%, transparent);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: color-mix(in oklab, var(--ds-text-primary) 28%, transparent);
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/*
+ * Theme cross-fade.
+ *
+ * Every surface is painted from CSS variables, so swapping `data-theme` replaces
+ * hundreds of colours in a single frame: the window snaps from white to black and
+ * the eye reads it as a flash, not as a change of light. For the duration of the
+ * switch the colour-bearing properties are allowed to interpolate.
+ *
+ * The attribute is set by useTheme for ~300ms and then removed, because a
+ * permanent transition on `*` would also slow down every hover state in the app.
+ * Specificity (0,2,1) is enough to beat a component's own `transition` shorthand
+ * without `!important`, which this codebase does not use to win the cascade.
+ *
+ * The theme switch itself is exempt. It is not a surface that changes colour —
+ * it is a control that animates its own knob with `transform`, and replacing its
+ * `transition-property` list (transform is not in ours) froze the crescent
+ * mid-flight. Excluding the subtree lets it keep its own 300ms timing, which is
+ * also why the switch reads as a mechanism rather than as part of the fade.
+ */
+html[data-theme-switching] :not(.theme-toggle, .theme-toggle *),
+html[data-theme-switching] :not(.theme-toggle, .theme-toggle *)::before,
+html[data-theme-switching] :not(.theme-toggle, .theme-toggle *)::after {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 280ms;
+  transition-timing-function: ease;
+}
+/*
+ * Scroll-edge fades.
+ *
+ * A scroller with more content past an edge fades its last pixels there, so a cut
+ * row reads as "more this way" instead of as a row that happens to end there.
+ * Ported from PI-Web (MIT), which solves it with a scroll-driven animation: the
+ * fade is sized from the scroll position, so it is absent while the scroller rests
+ * on that edge and full once it is --scroll-fade-size away.
+ *
+ * No script and no re-render on scroll — the keyframes are interpolated by the
+ * compositor. Browsers without scroll-driven animation support simply show no
+ * fade, which is the previous behaviour rather than a broken state.
+ */
+@property --scroll-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --scroll-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scroll-fade-start {
+  from { --scroll-fade-start: 0px; }
+  to { --scroll-fade-start: var(--scroll-fade-size); }
+}
+@keyframes scroll-fade-end {
+  from { --scroll-fade-end: var(--scroll-fade-size); }
+  to { --scroll-fade-end: 0px; }
+}
+
+@supports (animation-timeline: scroll()) {
+  /* Vertical lists: sidebar sessions, the transcript. */
+  .sidebar-scroll,
+  .session-list,
+  .chat {
+    --scroll-fade-size: 20px;
+    animation-name: scroll-fade-start, scroll-fade-end;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-range: 0px var(--scroll-fade-size), calc(100% - var(--scroll-fade-size)) 100%;
+    animation-timeline: scroll(self block);
+    animation-composition: replace;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--scroll-fade-start),
+      #000 calc(100% - var(--scroll-fade-end)),
+      transparent
+    );
+    mask-repeat: no-repeat;
+  }
+
+  /* Code blocks scroll sideways; the fade follows the inline axis instead. */
+  .msg pre,
+  .tool-output {
+    --scroll-fade-size: 24px;
+    animation-name: scroll-fade-start, scroll-fade-end;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-range: 0px var(--scroll-fade-size), calc(100% - var(--scroll-fade-size)) 100%;
+    animation-timeline: scroll(self inline);
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--scroll-fade-start),
+      #000 calc(100% - var(--scroll-fade-end)),
+      transparent
+    );
+    mask-repeat: no-repeat;
+  }
+}

@@ -1,0 +1,589 @@
+/**
+ * 磨砂玻璃侧边栏 · 实验室样式
+ *
+ * 设计来源：21st.dev 的 glass-folder-cards。
+ * 只借了它的「视觉手法」，没有搬它的代码：
+ *
+ *   1. 玻璃面 = 半透明底 + backdrop-filter 模糊           → .sb-card
+ *   2. 边缘用「上亮下暗」的渐变描边，而不是 1px 实色边框    → .sb-card::before
+ *   3. 指针位置控制的柔光高光（soft-light 混合模式）        → --mx / --my + ::after
+ *   4. 回弹曲线 cubic-bezier(.34, 1.36, .5, 1)             → --sb-spring
+ *
+ * 原组件不能照搬的地方：
+ *   - 每个实例内联一份 <style>，侧边栏几十个条目会重复注入 CSS
+ *   - 硬编码 340×272 的文件夹舞台尺寸，侧边栏行高只有 40px 上下
+ *   - 每个文件夹生成一张 canvas 插画，几十个条目会卡死主线程
+ *   - 它对 prefers-reduced-motion 直接 animation: none，而本机系统设置
+ *     恒定命中该媒体查询，等于所有动效失效（详见 lab/README.md）
+ *
+ * 关键前提：磨砂玻璃只有在背后「有东西可模糊」时才成立。侧边栏原本底色
+ * 是纯色，blur 一层纯色等于没效果，所以这里把 .mock-aurora 铺到整个窗口
+ * 之下，侧边栏和聊天区共用同一层动效背景。
+ */
+
+/* ============================================================
+   实验室舞台：撑满，不留居中留白（真实应用里侧边栏是贴边的）
+   ============================================================ */
+.lab-stage--flush {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.app-mock {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 620px;
+  overflow: hidden;
+  background: #ffffff;
+  isolation: isolate;
+}
+
+/* ============================================================
+   动效背景：横跨整个窗口，侧边栏底下也有颜色在动
+   —— 这是本次最关键的一处改动
+   ============================================================ */
+.mock-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(40% 55% at 22% 28%, rgba(147, 197, 253, 0.42) 0%, transparent 68%),
+    radial-gradient(46% 60% at 76% 18%, rgba(199, 210, 254, 0.46) 0%, transparent 70%),
+    radial-gradient(50% 65% at 52% 82%, rgba(255, 255, 255, 0.6) 0%, transparent 72%),
+    radial-gradient(52% 60% at 12% 88%, rgba(165, 243, 252, 0.34) 0%, transparent 70%);
+  background-size: 300% 240%, 280% 260%, 320% 280%, 260% 240%;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat;
+  background-position: 50% 50%, 50% 50%, 50% 50%, 50% 50%;
+  animation: mock-drift 26s ease-in-out infinite alternate;
+  will-change: background-position;
+}
+
+@keyframes mock-drift {
+  from {
+    background-position: 50% 50%, 50% 50%, 50% 50%, 50% 50%;
+  }
+  to {
+    background-position: 200% 120%, 190% 125%, 210% 115%, 180% 130%;
+  }
+}
+
+/* 本机 prefers-reduced-motion 恒为 true（Windows 关了窗口动画）。
+   全局无障碍重置会把所有动画压到 0.01ms，这里给极光层显式豁免。
+   必须同为 !important，靠类选择器的特异性压过全局的 *。 */
+@media (prefers-reduced-motion: reduce) {
+  .mock-aurora {
+    animation-duration: 52s !important;
+  }
+}
+
+/* ============================================================
+   侧边栏外壳
+   ============================================================ */
+.sb {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 264px;
+  display: flex;
+  flex-direction: column;
+  min-height: 620px;
+  overflow: hidden;
+}
+
+/* 侧边栏的底衬。
+   关键：这一层必须比玻璃卡片「暗」。
+   第一版用的是 rgba(246,247,250,0.52)——比卡片还亮，三层全是 96%~99% 的白，
+   亮度差不到 3%，玻璃就浮不出来，整片发白没有层次。
+   现在压到偏冷的浅灰蓝，玻璃叠上去是「亮块压在暗底」。
+   透明度保留 0.62，背后的极光仍会透过来参与变化。 */
+.sb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(223, 228, 238, 0.62);
+  border-right: 1px solid rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+/* ============================================================
+   侧边栏头
+   ============================================================ */
+.sb-head {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 12px 0 10px;
+}
+
+.sb-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(24, 26, 32, 0.62);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.sb-icon svg { width: 16px; height: 16px; }
+.sb-icon:hover { background: rgba(24, 26, 32, 0.07); color: rgba(24, 26, 32, 0.92); }
+
+.sb-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: 2px;
+}
+.sb-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: linear-gradient(150deg, #4c8dff 0%, #7c6cf5 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.sb-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(20, 22, 28, 0.9);
+}
+
+/* ============================================================
+   滚动区
+   ============================================================ */
+.sb-scroll {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 8px;
+}
+
+.sb-label {
+  padding: 12px 8px 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(24, 26, 32, 0.4);
+  user-select: none;
+}
+
+/* ============================================================
+   磨砂玻璃卡片 —— 核心
+   ============================================================ */
+.sb-card {
+  --mx: 50%;
+  --my: 50%;
+  --sb-radius: 11px;
+  --sb-spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  --sb-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  margin: 3px 0;
+  border: 0;
+  border-radius: var(--sb-radius);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  backdrop-filter: blur(14px) saturate(1.6);
+  color: rgba(22, 24, 30, 0.88);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  /* 阴影用来「托住」玻璃：没阴影的半透层会飘，看起来像忘了加背景。
+     第二道阴影压近一点（0 1px 3px），是给相邻卡片之间留出暗缝的——
+     上一版只有 0 1px 2px -1px，负扩散把它们抵掉了。 */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    0 1px 3px -1px rgba(16, 18, 26, 0.14);
+  transform: translateZ(0);
+  transition:
+    transform 0.42s var(--sb-spring),
+    box-shadow 0.3s var(--sb-ease),
+    background 0.3s var(--sb-ease);
+}
+
+/* 渐变描边：玻璃的「厚度」。
+   原组件用 SVG linearGradient 描边，这里用 mask 合成的 1px 边，
+   效果一样但不用为每个卡片塞一段 <svg><defs>。
+
+   层叠顺序（上一版在这里出过 bug）：
+   不能给 .sb-card 加 isolation:isolate 再给伪元素 z-index:-1 ——
+   那样伪元素被压到卡片背景之下、父层之上，深色下相邻卡片的边会糊成一坨。
+   现在伪元素和内容都是正 z-index，靠数值排序，卡片本身不创建层叠上下文。 */
+.sb-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.34) 38%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* 跟随指针的柔光高光。原组件用 soft-light 混合，
+   这里降到更低强度，几十个卡片同时亮会脏。 */
+.sb-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: radial-gradient(
+    120px 90px at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.72),
+    rgba(255, 255, 255, 0) 70%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s var(--sb-ease);
+}
+
+/* 文字/图标压在最上面 */
+.sb-card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---- 悬停：抬起来一点，玻璃变亮，描边加厚 ---- */
+.sb-card:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 3px 9px -3px rgba(16, 18, 26, 0.16);
+}
+.sb-card:hover::after { opacity: 1; }
+
+.sb-card:active {
+  transform: translateY(0) scale(0.985);
+  transition-duration: 0.1s;
+}
+
+.sb-card:focus-visible {
+  outline: 2px solid rgba(76, 141, 255, 0.9);
+  outline-offset: 1px;
+}
+
+/* ---- 选中：实心玻璃 + 主色描边，一眼看出「我在哪个会话」---- */
+.sb-card[data-state="selected"] {
+  background: rgba(255, 255, 255, 0.86);
+  color: rgba(16, 18, 24, 0.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 3px 10px -3px rgba(16, 18, 26, 0.22),
+    0 0 0 1px rgba(76, 141, 255, 0.34);
+}
+.sb-card[data-state="selected"]::before {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 255, 255, 0.6) 42%,
+    rgba(76, 141, 255, 0.28) 100%
+  );
+}
+.sb-card[data-state="selected"] .sb-title {
+  font-weight: 600;
+}
+
+/* ---- 卡片内部元素 ---- */
+.sb-ico {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: rgba(20, 22, 30, 0.055);
+  color: rgba(24, 26, 32, 0.56);
+  transition: background 0.25s var(--sb-ease), color 0.25s var(--sb-ease);
+}
+.sb-ico svg { width: 13px; height: 13px; }
+
+.sb-card:hover .sb-ico {
+  background: rgba(76, 141, 255, 0.14);
+  color: rgba(56, 116, 226, 0.95);
+}
+.sb-card[data-state="selected"] .sb-ico {
+  background: rgba(76, 141, 255, 0.18);
+  color: #3b74d8;
+}
+
+.sb-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sb-title {
+  font-size: 12.5px;
+  line-height: 1.32;
+  font-weight: 500;
+  letter-spacing: -0.006em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-sub {
+  font-size: 10.5px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: rgba(24, 26, 32, 0.42);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-pill {
+  flex: none;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(76, 141, 255, 0.16);
+  color: #3466c8;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   底部
+   ============================================================ */
+.sb-foot {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: 6px 8px 10px;
+}
+.sb-foot::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.85) 22%,
+    rgba(255, 255, 255, 0.85) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* ============================================================
+   聊天区（仅作视觉参照）
+   ============================================================ */
+.cn {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px 18px;
+}
+
+.cn-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.cn-hero { text-align: center; }
+.cn-mark {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 14px;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #4c8dff 0%, #7c6cf5 100%);
+  box-shadow: 0 6px 18px -6px rgba(76, 141, 255, 0.6);
+}
+.cn-hero h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: rgba(18, 20, 26, 0.92);
+}
+.cn-hero p {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgba(24, 26, 32, 0.48);
+}
+
+.cn-starters { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.cn-starter {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font: inherit;
+  font-size: 12px;
+  color: rgba(22, 24, 30, 0.7);
+  cursor: pointer;
+  transition: transform 0.35s var(--sb-spring), background 0.25s ease;
+}
+.cn-starter:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.cn-composer { flex: none; }
+.cn-box {
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.56);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+  font-size: 12.5px;
+  color: rgba(24, 26, 32, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* ============================================================
+   深色
+   ============================================================ */
+html.dark .app-mock { background: #14161b; }
+
+html.dark .mock-aurora {
+  background-image:
+    radial-gradient(40% 55% at 22% 28%, rgba(56, 189, 248, 0.26) 0%, transparent 68%),
+    radial-gradient(46% 60% at 76% 18%, rgba(96, 165, 250, 0.22) 0%, transparent 70%),
+    radial-gradient(50% 65% at 52% 82%, rgba(167, 139, 250, 0.2) 0%, transparent 72%),
+    radial-gradient(52% 60% at 12% 88%, rgba(34, 211, 238, 0.16) 0%, transparent 70%);
+}
+
+html.dark .sb::before {
+  background: rgba(9, 11, 15, 0.66);
+  border-right-color: rgba(255, 255, 255, 0.07);
+}
+
+html.dark .sb-icon { color: rgba(238, 242, 248, 0.6); }
+html.dark .sb-icon:hover { background: rgba(255, 255, 255, 0.09); color: rgba(238, 242, 248, 0.95); }
+html.dark .sb-name { color: rgba(238, 242, 248, 0.9); }
+
+html.dark .sb-label { color: rgba(238, 242, 248, 0.34); }
+
+/* 深色卡片：上一版相邻两张糊成一片，原因是
+   （1）isolation + z-index:-1 把描边压到了卡片外边（已在 .sb-card 修掉）
+   （2）0.055 的白色底几乎和侧边栏底同亮度，卡片「面」不存在，
+       只剩描边被两条相邻卡片的 0.26 描边叠成一条亮线。
+   现在：底色提到 0.075 让面出现，顶部描边降到 0.16，
+   并补一道向下的暗影，把相邻卡片之间压出真正的暗缝。 */
+html.dark .sb-card {
+  background: rgba(255, 255, 255, 0.075);
+  color: rgba(238, 242, 248, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 1px 3px -1px rgba(0, 0, 0, 0.55);
+}
+html.dark .sb-card::before {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.05) 38%,
+    rgba(255, 255, 255, 0.01) 100%
+  );
+}
+html.dark .sb-card::after {
+  background: radial-gradient(
+    120px 90px at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0) 70%
+  );
+}
+html.dark .sb-card:hover {
+  background: rgba(255, 255, 255, 0.125);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 3px 9px -3px rgba(0, 0, 0, 0.65);
+}
+html.dark .sb-card[data-state="selected"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 10px -3px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(96, 165, 250, 0.42);
+}
+html.dark .sb-card[data-state="selected"]::before {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.14) 42%,
+    rgba(96, 165, 250, 0.4) 100%
+  );
+}
+
+html.dark .sb-ico { background: rgba(255, 255, 255, 0.07); color: rgba(238, 242, 248, 0.6); }
+html.dark .sb-card:hover .sb-ico { background: rgba(96, 165, 250, 0.2); color: #8db9f7; }
+html.dark .sb-card[data-state="selected"] .sb-ico { background: rgba(96, 165, 250, 0.22); color: #a6c8f9; }
+html.dark .sb-sub { color: rgba(238, 242, 248, 0.4); }
+html.dark .sb-pill { background: rgba(96, 165, 250, 0.22); color: #a6c8f9; }
+
+html.dark .sb-foot::before {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.12) 22%,
+    rgba(255, 255, 255, 0.12) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+html.dark .cn-hero h2 { color: rgba(238, 242, 248, 0.94); }
+html.dark .cn-hero p { color: rgba(238, 242, 248, 0.44); }
+html.dark .cn-starter,
+html.dark .cn-box {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(238, 242, 248, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+html.dark .cn-starter:hover { background: rgba(255, 255, 255, 0.11); }

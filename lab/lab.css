@@ -1,0 +1,93 @@
+﻿/**
+ * 组件实验室样式（仅 lab 使用）。
+ *
+ * 这里定义的是 shadcn/ui 约定的 CSS 变量，也就是大多数从 21st.dev / uiverse
+ * 复制来的源码会直接引用的 bg-background、text-muted-foreground 之类。
+ * 不定义它们，代码贴进来会是透明的、看不出效果。
+ *
+ * 注意：这个文件只在 lab 里用。组件被确认后移植进应用时，是照着应用自己的
+ * layout.css / themes.css 改写，不是把这个文件搬过去。
+ */
+
+:root {
+  color-scheme: light;
+  --background: 0 0% 100%;
+  --foreground: 215 28% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 215 28% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 215 28% 9%;
+  --primary: 217 83% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 16% 96%;
+  --secondary-foreground: 215 28% 13%;
+  --muted: 210 16% 96%;
+  --muted-foreground: 214 9% 46%;
+  --accent: 214 32% 94%;
+  --accent-foreground: 215 28% 13%;
+  --destructive: 357 66% 48%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 210 14% 90%;
+  --input: 210 14% 90%;
+  --ring: 217 83% 55%;
+  --radius: 8px;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: 215 28% 7%;
+  --foreground: 210 20% 96%;
+  --card: 215 25% 10%;
+  --card-foreground: 210 20% 96%;
+  --popover: 215 25% 10%;
+  --popover-foreground: 210 20% 96%;
+  --primary: 217 83% 62%;
+  --primary-foreground: 215 28% 7%;
+  --secondary: 215 20% 16%;
+  --secondary-foreground: 210 20% 96%;
+  --muted: 215 20% 16%;
+  --muted-foreground: 215 12% 62%;
+  --accent: 215 20% 18%;
+  --accent-foreground: 210 20% 96%;
+  --destructive: 357 66% 52%;
+  --destructive-foreground: 210 20% 96%;
+  --border: 215 18% 20%;
+  --input: 215 18% 20%;
+  --ring: 217 83% 62%;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #f6f7f9;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.lab-shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+.lab-bar {
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 12px 20px; border-bottom: 1px solid #e3e6ea;
+  background: #fbfcfd; font-size: 12px; color: #6a737d;
+}
+.lab-bar strong { font-size: 15px; color: #1f2328; }
+.lab-bar button {
+  color: #6a737d; font: inherit; background: none; border: 0;
+  cursor: pointer; padding: 0;
+}
+.lab-bar button:hover { color: #1f2328; text-decoration: underline; }
+
+.lab-stage {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 40px; background: #ffffff;
+}
+
+.lab-notes {
+  padding: 12px 20px; border-top: 1px solid #e3e6ea;
+  background: #fbfcfd; font-size: 12px; color: #6a737d; white-space: pre-wrap;
+}
+
+html.dark body { background: #0f1317; }
+html.dark .lab-bar, html.dark .lab-notes { background: #14181d; border-color: #252c33; color: #8b949e; }
+html.dark .lab-bar strong { color: #e6edf3; }
+html.dark .lab-stage { background: #14171b; }

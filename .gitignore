@@ -1,0 +1,40 @@
+node_modules/
+out/
+release/
+dist/
+*.log
+.DS_Store
+build/ui*.png
+build/window.png
+build/screenshot.png
+.env
+.env.local
+credentials.json
+# web build outputs
+dist-web/
+server/.build/
+
+# scratch workspaces used for manual checks
+build/ws-demo/
+build/*.png
+
+# 组件实验室：lab/components 与 lab/*.mjs / lab.css / README 要进版本，
+# 只有构建产物和每个组件的 out 需要忽略。
+lab/out/
+
+# 本机缓存：npm 缓存、electron / electron-builder 下载缓存、运行时解压目录
+.npm-cache/
+.electron-cache/
+.eb-cache/
+.localappdata/
+
+# 打包装配用的探针脚本与本地产物
+.probe-ignore/
+
+# 手工装配出来的发行目录（见 scripts/package-win.md）
+.dist/
+
+# 排查过程留下的日志
+*.log
+!test-baseline.log
+

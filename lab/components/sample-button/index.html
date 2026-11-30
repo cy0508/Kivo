@@ -1,0 +1,36 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>示例 · 光晕按钮</title>
+    <!-- LAB_STYLE -->
+  </head>
+  <body>
+    <div class="lab-shell">
+      <div class="lab-bar">
+        <strong>示例 · 光晕按钮</strong>
+        <span>自检用（不是候选组件）</span>
+        <button id="lab-theme-toggle" type="button">切到深色</button>
+      </div>
+      <div class="lab-stage">
+        <div class="flex flex-col items-center gap-6">
+          <button
+            type="button"
+            class="group relative inline-flex items-center justify-center overflow-hidden rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-transform duration-200 hover:scale-105 active:scale-95"
+          >
+            <span class="relative z-10">发出消息</span>
+            <span class="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full"></span>
+          </button>
+          <p class="text-xs text-muted-foreground">悬停会有光带扫过、按下会缩小。</p>
+          <ul class="flex gap-2">
+            <li class="rounded-full px-3 py-1 text-xs text-muted-foreground">thinking</li>
+            <li class="rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">writing</li>
+            <li class="rounded-full px-3 py-1 text-xs text-muted-foreground">done</li>
+          </ul>
+        </div>
+      </div>
+      <div class="lab-notes">这条只是自检：如果按钮是蓝色的、悬停有光带、按下缩小，说明 Tailwind 渲染正常。</div>
+    </div>
+  </body>
+</html>

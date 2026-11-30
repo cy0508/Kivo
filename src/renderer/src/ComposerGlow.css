@@ -1,0 +1,333 @@
+/*
+ * 输入框的边缘光。
+ *
+ * ---------------------------------------------------------------------------
+ * 机制：光和实色背景做减法
+ * ---------------------------------------------------------------------------
+ * 21st.dev 那个搜索框之所以"只有边缘发光"，不是因为它把光画在了边缘，
+ * 而是因为它让光**铺满整个区域**，再用一层**接近纯黑的实色背景**把中间
+ * 盖住。光的结构是：
+ *
+ *     #poda
+ *       .glow / .darkBorderBg / .white / .border   z-index: -1，铺满
+ *       #main
+ *         <input>  background-color: #010201       把中间盖住
+ *
+ * 露出来的只有这一圈：光层比 input 大几像素，那一圈没被盖住，于是光从
+ * 边缘渗出来。
+ *
+ * ---------------------------------------------------------------------------
+ * 我前两版都错在这里
+ * ---------------------------------------------------------------------------
+ * 第一版：光层 z-index: 1 压在实色背景**上面** → 整个输入框被染色，
+ *         做成了一块彩色玻璃罩。
+ *
+ * 第二版：改成 z-index: 0 放到底下（方向对了），但 inset 给到 -10px，
+ *         比输入框大 10px，那 10px 在框外没有任何东西遮盖，于是整片紫雾
+ *         糊到聊天区上；还多余地加了 mask-composite 挖空中间，中间本来
+ *         就该由实色背景盖住，多挖一层反而在浅色下漏光。
+ *
+ * ---------------------------------------------------------------------------
+ * 这一版的三条规则
+ * ---------------------------------------------------------------------------
+ * 1. 光层紧贴输入框，只大 2px —— 不是 10px。外扩多少，光就往外渗多少。
+ * 2. 光层 z-index: -1，让 .composer-field 的实色背景盖住中间。
+ * 3. 不用任何遮罩。中间由实色背景负责盖，遮罩是多余且有害的。
+ *
+ * ---------------------------------------------------------------------------
+ * 浅色主题为什么不做光晕
+ * ---------------------------------------------------------------------------
+ * 白底上不存在"发光"。光晕需要暗底才有对比，白底上那层彩色只会是脏斑
+ * （第二版在浅色主题下糊成了一片紫雾）。所以浅色只做一圈细的彩色描边，
+ * 不模糊、不弥散。这是两个主题各自该有的正确解法，不是同一套的强弱版。
+ */
+
+/* ------------------------------------------------------------------ 容器 -- */
+
+/*
+ * 光层容器。
+ *
+ * inset: -2px —— 只比输入框大 2px。这是整个效果里最关键的数字：
+ * 光层比实色背景大出多少，边缘的光就有多宽。给到 -10px 会糊成一片
+ * （第二版的错误），给到 0 则完全看不见。
+ *
+ * z-index: -1 —— 必须在 .composer-field 之下。这是和第一版相反的，
+ * 也是"只有边缘发光"的机制来源。
+ *
+ * isolation 不能加在这里。加了会形成新的层叠上下文，把 z-index: -1
+ * 困在容器内部、反而跑到容器背景之上，效果就反了。
+ */
+.composer-glow {
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: calc(var(--radius-lg, 14px) + 2px);
+  opacity: 0;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+/*
+ * 触发：输入框里任何可聚焦元素获得焦点就亮起。
+ *
+ * 用 :focus-within 而不是 JS 状态 —— contenteditable 编辑器、附件按钮、
+ * 模型选择器都算，不需要逐个绑定。中文输入法候选框弹出时 focus-within
+ * 仍然成立，光环不会闪灭。
+ */
+.composer-box:focus-within > .composer-glow {
+  opacity: 1;
+}
+
+/* 拖动文件时压过聚焦态，全亮，作为"接受放置"的反馈。 */
+.composer-box.is-dragging > .composer-glow {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------ 旋转圆盘 -- */
+
+/*
+ * 三层共用：一个远大于容器的 conic 圆盘，绕中心旋转。
+ *
+ * 尺寸用绝对值 999px 而不是百分比：百分比随输入框宽度变，窗口一宽圆盘
+ * 边缘就进画面，露出一条硬直边。固定成远超任何窗口的尺寸，才能保证任何
+ * 旋转角度下，渐变的两端都在视野外，视野里只有中间"两端浓、中间空"
+ * 的那一段。
+ *
+ * overflow: hidden 在父层上，圆盘超出的部分被裁掉 —— 裁掉的是"画到框外
+ * 的圆盘"，不是"光本身"。
+ */
+.composer-glow-halo::before,
+.composer-glow-rim::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 999px;
+  height: 999px;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+
+  /*
+   * 静止态：停在起始角度。没有任何 transition —— 从动画状态回到这里
+   * 是瞬时的，不会在失焦时反向倒转一圈（那会看起来像"退回去"）。
+   */
+  transform: translate(-50%, -50%) rotate(var(--glow-angle, 0deg));
+}
+
+/*
+ * 层 1：向外弥散的光。
+ *
+ * 它比 rim 大出 4px（inset -2px 对 rim 的 -6px），并且 blur(26px) 把一个
+ * 铺满整块的圆盘糊开。因为它在 .composer-field 之下，中间会被实色盖住，
+ * 只有边缘那 4px 的渗出量能看见 —— 这正是图里"光从边框往外散"的来源。
+ */
+.composer-glow-halo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  filter: blur(26px);
+  opacity: 0.85;
+}
+.composer-glow-halo::before {
+  background-image: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    var(--ds-glow-accent) 14%,
+    var(--ds-glow-accent) 20%,
+    transparent 32%,
+    transparent 50%,
+    var(--ds-glow-strong) 64%,
+    var(--ds-glow-strong) 70%,
+    transparent 82%
+  );
+  --glow-angle: 200deg;
+}
+
+/*
+ * 层 2：紧贴边框的一段亮环。
+ *
+ * 比 halo 向内收 4px，模糊只有 2px，所以它比 halo 锐利、比 halo 亮。
+ * 图里那两段最亮的粉和蓝就是它。
+ *
+ * inset: 4px 而不是负值 —— 它要"缩进"到输入框的边缘以内一点点，
+ * 这样即使实色背景盖住中间，露出的那圈也正好落在边框上。
+ */
+.composer-glow-rim {
+  position: absolute;
+  inset: 4px;
+  overflow: hidden;
+  border-radius: calc(var(--radius-lg, 14px) - 2px);
+  filter: blur(2px);
+}
+.composer-glow-rim::before {
+  background-image: conic-gradient(
+    from 0deg,
+    transparent 0%,
+    var(--ds-glow-accent-bright) 16%,
+    transparent 28%,
+    transparent 50%,
+    var(--ds-glow-strong-bright) 66%,
+    transparent 78%
+  );
+  --glow-angle: 195deg;
+}
+
+/* ------------------------------------------------------------ 聚焦时旋转 -- */
+
+/*
+ * 聚焦后两层各转一圈。
+ *
+ * ---------------------------------------------------------------------------
+ * 为什么用 @keyframes 而不是 transition
+ * ---------------------------------------------------------------------------
+ * 这里返工过一次。第一版抄了原组件的做法：
+ *
+ *     静止  transform: rotate(195deg)
+ *     聚焦  transform: rotate(555deg)   + transition: transform 3.6s
+ *
+ * 转完之后 transform 停在 555deg，视觉上和 195deg 完全一样（差 360 度）。
+ * 但浏览器记的是计算值：**第二次聚焦时目标仍是 555deg，没有变化，过渡
+ * 不会重新触发**，所以用户第二次点进去，动画不播了。
+ *
+ * 原组件自己也有这个毛病 —— 它甚至没有 transition 之外的重播机制。
+ *
+ * 改用 animation 就绕开了：animation 每次被「重新应用」都会从 from 开始
+ * 播一遍，而「重新应用」的判定是元素是否重新匹配到这条规则（失焦 → 不
+ * 匹配 → 再聚焦 → 重新匹配），与 transform 的计算值无关。
+ *
+ * 而且 animation 不写 fill-mode 时，播完就回到静态规则里的 transform，
+ * 状态永远是干净的 195deg/200deg，不会累积。
+ *
+ * ---------------------------------------------------------------------------
+ * 两个热点在对角两端
+ * ---------------------------------------------------------------------------
+ * 左上偏粉、右下偏蓝，靠的是 conic 配方里 14~20% 和 64~70% 两段浓色，
+ * 隔了 180 度多一点，上下两侧留空。
+ */
+@keyframes composer-glow-spin-halo {
+  from {
+    transform: translate(-50%, -50%) rotate(200deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(560deg);
+  }
+}
+
+@keyframes composer-glow-spin-rim {
+  from {
+    transform: translate(-50%, -50%) rotate(195deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(555deg);
+  }
+}
+
+/*
+ * 时长 3.6s 是"看得出在流动、但不抢注意力"的区间：100°/秒，介于秒针
+ * （6°/秒）和快速旋转之间。慢到 6s 以下会显得拖沓，快到 2s 以下会晃眼。
+ *
+ * linear 而不是 ease：绕圈是匀速旋转，加缓动会在起点和终点各卡一下，
+ * 转一整圈时那个停顿很明显。
+ */
+.composer-box:focus-within .composer-glow-halo::before {
+  animation: composer-glow-spin-halo 3.6s linear 1;
+}
+.composer-box:focus-within .composer-glow-rim::before {
+  animation: composer-glow-spin-rim 3.6s linear 1;
+}
+
+/*
+ * 减少动画的用户：光晕照常出现，但完全不转。
+ *
+ * animation: none 是必须的。styles.css:147-152 那条全局规则把 duration
+ * 压到 0.01ms，动画会在瞬间跳到 560deg/555deg 然后回到静态值 —— 视觉上
+ * 是一次闪烁，比不转更难看。直接关掉。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .composer-box:focus-within .composer-glow-halo::before,
+  .composer-box:focus-within .composer-glow-rim::before {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------- 深色：底色压黑 -- */
+
+/*
+ * 深色主题下，聚焦时把输入框底色压到接近纯黑。
+ *
+ * 图二那个框的底色是 #010201，而这里是 #1a1a1a。底色越灰，光透上来被
+ * 冲淡得越厉害 —— 这是"光不够炸"的真正原因，不是 alpha 不够高。
+ *
+ * 只在深色主题做，且只在聚焦时做：
+ *   - 浅色主题盖黑底会变成"黑框配白页面"，直接崩坏
+ *   - 失焦时恢复原底色，不影响平铺的界面观感
+ *
+ * 用 --ds-glow-canvas 变量而不是直接写颜色，深浅两套主题各自定义，
+ * 避免在 layout.css 里出现十六进制色值（tests/stylesheet-integrity.test.ts
+ * 会检查这一点）。
+ */
+:root[data-theme="dark"] .composer-box:focus-within .composer-field,
+:root[data-theme="pine"] .composer-box:focus-within .composer-field,
+:root[data-theme="slate"] .composer-box:focus-within .composer-field,
+:root[data-theme="dusk"] .composer-box:focus-within .composer-field,
+:root[data-theme="ember"] .composer-box:focus-within .composer-field,
+:root[data-theme="zenburn"] .composer-box:focus-within .composer-field,
+:root[data-theme="contrast-dark"] .composer-box:focus-within .composer-field {
+  background: var(--ds-glow-canvas);
+}
+
+/* ------------------------------------------------------------------ 色板 -- */
+
+/*
+ * 浅色：只做一圈细描边，不发光。
+ *
+ * 白底上不存在"发光"—— 光晕需要暗底才有对比，白底上的彩色弥散只会是
+ * 脏斑。所以浅色把 halo 层整个关掉，只留 rim 那圈描边，并且不给模糊。
+ */
+:root {
+  --ds-glow-accent: transparent;
+  --ds-glow-strong: transparent;
+  --ds-glow-accent-bright: rgba(124, 82, 240, 0.75);
+  --ds-glow-strong-bright: rgba(66, 105, 235, 0.75);
+  /* 浅色不压底色，保持原本的白/浅灰。 */
+  --ds-glow-canvas: var(--ds-bg-primary);
+}
+
+/* 浅色下关掉弥散层，只留描边。 */
+:root:not([data-theme="dark"]):not([data-theme="pine"]):not([data-theme="slate"]):not([data-theme="dusk"]):not([data-theme="ember"]):not([data-theme="zenburn"]):not([data-theme="contrast-dark"])
+  .composer-glow-halo {
+  display: none;
+}
+
+/* 浅色下描边不要模糊 —— 模糊后就成了雾，不是线。 */
+:root:not([data-theme="dark"]):not([data-theme="pine"]):not([data-theme="slate"]):not([data-theme="dusk"]):not([data-theme="ember"]):not([data-theme="zenburn"]):not([data-theme="contrast-dark"])
+  .composer-glow-rim {
+  inset: 0;
+  filter: none;
+}
+
+/*
+ * 深色：图二的原色。左粉、右蓝，高饱和霓虹。
+ *
+ * 底色被压到近黑之后，这组颜色才能真正"发光"。alpha 用满，因为 blur
+ * 会把它和底色混合，实际观感不会是一条纯色带。
+ */
+:root[data-theme="dark"],
+:root[data-theme="pine"],
+:root[data-theme="slate"],
+:root[data-theme="dusk"],
+:root[data-theme="ember"],
+:root[data-theme="zenburn"],
+:root[data-theme="contrast-dark"] {
+  --ds-glow-accent: rgba(224, 48, 140, 0.9);
+  --ds-glow-strong: rgba(91, 61, 245, 0.9);
+  --ds-glow-accent-bright: rgba(255, 130, 195, 1);
+  --ds-glow-strong-bright: rgba(130, 110, 255, 1);
+
+  /*
+   * 近黑但不是 #000：纯黑会让输入框和外部深色背景糊成一片，看不出框的
+   * 边界。#0b0a10 带一点点紫，和光环同色系。
+   */
+  --ds-glow-canvas: color-mix(in oklab, #000000 96%, #6b21a8);
+}

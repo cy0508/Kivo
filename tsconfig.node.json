@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": [
+    "src/main/**/*.ts",
+    "src/preload/**/*.ts",
+    "src/core/**/*.ts",
+    "server/**/*.ts",
+    "electron.vite.config.ts",
+    "vite.server.config.ts",
+    "vite.web.config.ts",
+    "vite.web.dev.config.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": [
+    "tests/turn-process.test.ts",
+    "tests/work-panel.test.ts",
+    "tests/toast.test.ts",
+    "tests/turn-process.test.ts",
+    "tests/web-bridge-events.test.ts",
+    "tests/thinking-block.test.ts"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "title": "粒子背景 · 白底黑粒",
+  "source": "21st.dev（Particles_BG.tsx）",
+  "note": "按你的要求改成白底 + 黑色漂浮物。因为是纯 canvas 实现，离线可跑，不受 CDN 与 CSP 影响。"
+}

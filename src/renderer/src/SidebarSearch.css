@@ -1,0 +1,199 @@
+/* ------------------------------------------------------ sidebar search bar ---- */
+
+/*
+ * A collapsing pill search field for the sidebar header, after the 21st.dev
+ * "search with expanding pill" pattern.
+ *
+ * Collapsed it is a round icon button; expanded it opens into a pill wide enough
+ * to type in. The open/closed state is a real `<input type="checkbox">` whose
+ * sibling is the pill, so the whole animation is CSS-driven — no React state per
+ * frame, and the native control keeps `:focus-visible`.
+ *
+ * ## What changed from the source
+ *
+ * 1. The source is a fixed black (#000) capsule with white text. This app has 13
+ *    themes, so the surfaces come from `--ds-*` tokens instead: the capsule is the
+ *    sidebar's own hover wash and the text is `--ds-text-primary`.
+ * 2. The source sizes everything in absolute px for a 230px bar in a plain page.
+ *    The sidebar header row is 36px tall, so the collapsed button is a 30px square
+ *    and only the expanded width is hard-coded.
+ * 3. The source animates the input's `width`/`height` to 0 while leaving it
+ *    focusable, so a collapsed control can be typed into by accident. Here it is
+ *    also `visibility: hidden` and `opacity: 0` when collapsed, and it leaves the
+ *    tab order entirely.
+ * 4. The source's checkbox is `appearance: none` sized to the icon box. Here it
+ *    spans the whole pill, so the entire visible surface is the hit target.
+ */
+
+.sb-search {
+  --sb-search-h: 30px;
+
+  position: relative;
+  flex: none;
+  /*
+   * Open, the field spans the row: a 230px pill inside a 275px sidebar left 22px
+   * on one side and 33px on the other, which reads as a mistake rather than as
+   * a margin. Full width is symmetric at every sidebar width.
+   */
+  width: 100%;
+  max-width: 100%;
+  height: var(--sb-search-h);
+  /* Width is the whole animation: the pill grows from a 30px circle into the
+     full field. */
+  transition: width var(--motion-duration-normal, 200ms) var(--motion-ease-standard, ease);
+}
+
+.sb-search.is-collapsed {
+  width: var(--sb-search-h);
+}
+
+/* The label is the pill's positioning context and the checkbox's partner. */
+.sb-search-label {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/*
+ * The real control: invisible, but covering the whole pill, so click, tap and
+ * keyboard all reach it. `opacity: 0` rather than `appearance: none` keeps its
+ * focus ring behaviour intact.
+ */
+.sb-search-check {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sb-search-check:focus-visible ~ .sb-search-box {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* The pill. */
+.sb-search-box {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  /*
+   * Icon first. `row-reverse` put the magnifier at the far right of the expanded
+   * field, where it reads as a submit button rather than as the thing that says
+   * "this is a search box". Collapsed, the icon is the whole 30px pill either
+   * way, so nothing is lost.
+   */
+  flex-direction: row;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ds-bg-primary);
+  box-shadow: inset 0 0 0 1px var(--ds-border-default);
+  transition:
+    background var(--motion-duration-normal, 200ms) var(--motion-ease-standard, ease),
+    box-shadow var(--motion-duration-normal, 200ms) var(--motion-ease-standard, ease);
+}
+
+.sb-search-box:hover {
+  background: var(--ds-bg-hover);
+}
+
+/* Collapsed: no border and no fill, just the icon button the header shows. */
+.sb-search.is-collapsed .sb-search-box {
+  background: transparent;
+  box-shadow: none;
+}
+
+.sb-search.is-collapsed .sb-search-box:hover {
+  background: var(--ds-bg-hover);
+}
+
+.sb-search.is-collapsed .sb-search-input {
+  width: 0;
+  height: 0;
+  padding: 0;
+  opacity: 0;
+  /* Out of the tab order and out of the way, but still animated: `visibility`
+     flips discretely, so nothing is clickable the instant it closes. */
+  visibility: hidden;
+}
+
+/* The field. */
+.sb-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 14px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ds-text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  transition:
+    width var(--motion-duration-normal, 200ms) var(--motion-ease-standard, ease),
+    opacity calc(var(--motion-duration-normal, 200ms) / 2) var(--motion-ease-standard, ease),
+    padding var(--motion-duration-normal, 200ms) var(--motion-ease-standard, ease);
+  visibility: visible;
+}
+
+.sb-search-input::placeholder {
+  color: var(--ds-text-faint);
+}
+
+/* The browser's own clear button is a different shape in every engine; the pill
+   has Esc for this instead. */
+.sb-search-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* The icon column — the collapsed button's whole face. */
+.sb-search-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sb-search-h);
+  height: 100%;
+  color: var(--ds-text-muted);
+  transition: color var(--motion-duration-fast, 150ms) var(--motion-ease-out, ease);
+}
+
+.sb-search-box:hover .sb-search-icon {
+  color: var(--ds-text-primary);
+}
+
+.sb-search.is-open .sb-search-icon {
+  color: var(--ds-accent);
+}
+
+/* --------------------------------------------------------------- results --- */
+
+/* The result list hangs under the pill as its own row, as the previous sidebar
+   search did, so opening it does not reflow the header. */
+.sb-search-results {
+  flex: none;
+  margin: 0 8px;
+}
+
+/*
+ * Reduced motion: the pill must still open, it just must not animate.
+ * styles.css sets a global `transition-duration: 0.01ms !important` under this
+ * query, which would otherwise collapse the width with no visible transition.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .sb-search,
+  .sb-search-box,
+  .sb-search-input,
+  .sb-search-icon {
+    transition: none;
+  }
+}

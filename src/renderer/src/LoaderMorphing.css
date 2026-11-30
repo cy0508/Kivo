@@ -1,0 +1,60 @@
+
+/* ------------------------------------------------------------------ */
+/* 加载块：圆角/旋转/缩放的循环变形                                      */
+/* ------------------------------------------------------------------ */
+/*
+ * 替代原 motion/react 的实现（见 LoaderMorphing.tsx）。三组关键帧的
+ * 数值与原版 animate 数组逐项对应：
+ *
+ *   borderRadius  20% -> 50% -> 20% -> 50% -> 20%
+ *   rotate        0 -> 90 -> 180 -> 270 -> 360
+ *   scale         1 -> 1.2 -> 1 -> 1.2 -> 1
+ *
+ * 周期走 --loader-morph-duration（默认 2s），由组件按 duration prop 写入。
+ * 缓动 easeInOut、无限循环，和原版一致。
+ *
+ * 注意 transform-origin：motion 默认以元素中心旋转，CSS 的默认值也是
+ * center，所以这里不需要显式声明 —— 但加上可以避免被祖先的
+ * transform-origin 影响。
+ */
+@keyframes loader-morph-shape {
+  0% {
+    border-radius: 20%;
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    border-radius: 50%;
+    transform: rotate(90deg) scale(1.2);
+  }
+  50% {
+    border-radius: 20%;
+    transform: rotate(180deg) scale(1);
+  }
+  75% {
+    border-radius: 50%;
+    transform: rotate(270deg) scale(1.2);
+  }
+  100% {
+    border-radius: 20%;
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.loader-morphing {
+  display: block;
+  transform-origin: center;
+  animation: loader-morph-shape var(--loader-morph-duration, 2s) ease-in-out infinite;
+}
+
+/*
+ * 减少动画：停在一个圆角方形上，不旋转不缩放。
+ *
+ * 必须显式关掉 animation —— styles.css:147-152 那条全局规则会把 duration
+ * 压到 0.01ms，结果是这个方块每帧都跨完数百个周期、疯狂抖动，比不动更糟。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .loader-morphing {
+    animation: none !important;
+    border-radius: 20%;
+  }
+}

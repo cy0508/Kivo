@@ -1,0 +1,230 @@
+/* ------------------------------------------------------------ theme toggle ---- */
+
+/*
+ * The light/dark switch in the top bar.
+ *
+ * Geometry is the 21st.dev source's proportions — a ring of pill colour around
+ * the knob, the knob filling the pill's inner height, the knob travelling from
+ * one end to the other — at roughly 68% of the source's 100x50 scale, which is
+ * what fits a 48px title bar without crowding it.
+ *
+ * Derived numbers (all from the variables below, so the whole control resizes
+ * by editing one line):
+ *
+ *   pill   width  = travel + knob + 2*inset = 34 + 16 + 12 =  62px
+ *   pill   height =          knob + 2*inset =      16 + 12 =  28px
+ *   wrapper       = pill + 2*border         = 62 + 6 / 28 + 6 = 68x34px
+ *   knob   travel = pill - knob - 2*inset   = 62 - 16 - 12 =  34px
+ *
+ * The knob is therefore exactly `travel` from *both* ends, which is what keeps
+ * it centred in whichever half it sits in. The source's 50px travel on a 100px
+ * pill with a 25px knob left 18px on one side and 7px on the other.
+ *
+ * ## The states
+ *
+ *   checked   — night pill, crescent moon, knob left   →  dark theme
+ *   unchecked — day pill,   plain disc,    knob right  →  light theme
+ *
+ * The knob's artwork shows the *active* mode, not the one you would get by
+ * flipping — and because the artwork travels with the knob, dark also sits on
+ * the left end. The reference screenshot agrees on both counts.
+ *
+ * Both pill ends are fixed colours, not theme-derived. They depict night and
+ * day; a "night" pill that turns sand-coloured because the user picked the
+ * `sand` theme would stop depicting night, and the control would stop being
+ * readable at a glance.
+ *
+ * ## One disc, one bite
+ *
+ * Both states are the same disc at the same size. Dark mode lays a second disc
+ * in the pill colour over its upper right, so the disc's lower-left band is left
+ * showing as a crescent. Light mode shrinks that overlay to nothing, so the disc
+ * reads as a plain circle.
+ *
+ * The overlay is a real element rather than the source's inset box-shadow, which
+ * is what makes the transition cheap: the state change is a `transform` (scale
+ * plus translate) on one element, so the compositor interpolates it on the GPU.
+ * No path is re-parsed and no shape is re-rasterised mid-flight.
+ *
+ * The band that survives is what decides whether the crescent reads as a shape
+ * or as debris. The drawing box is 14px, the bite is 76.9% of the disc and sits
+ * 4.54px up and to the right, which leaves 4.32px at the thinnest. Under about
+ * 1.2px it stops reading as a crescent: an earlier moon here had a 0.03px band
+ * and shipped as two disconnected slivers.
+ */
+
+.theme-toggle {
+  --tt-knob: 16px;
+  --tt-inset: 6px;
+  --tt-travel: 34px;
+  /* The knob rests `inset` from one end in both states, so the pill only needs
+     to be the travel plus one knob plus two insets — the travel already *is* the
+     gap the knob leaves behind. */
+  --tt-track-w: calc(var(--tt-travel) + var(--tt-knob) + 2 * var(--tt-inset));
+  --tt-track-h: calc(var(--tt-knob) + 2 * var(--tt-inset));
+  --tt-radius: calc(var(--tt-track-h) / 2);
+  /* The wrapper is the pill plus the visual ring the source got from its 3px
+     border. The ring is *outside* the pill box, so the knob's 6px inset is
+     measured against the pill alone and stays symmetric. */
+  --tt-border: 3px;
+
+  position: relative;
+  flex: none;
+  width: calc(var(--tt-track-w) + 2 * var(--tt-border));
+  height: calc(var(--tt-track-h) + 2 * var(--tt-border));
+  /* The top bar is a window drag strip and layout.css only opts button, a,
+     input and select back out; this control's visible surface is a label. */
+  -webkit-app-region: no-drag;
+}
+
+.switch-label {
+  position: absolute;
+  inset: 0;
+  display: block;
+  cursor: pointer;
+  border-radius: calc(var(--tt-radius) + var(--tt-border));
+}
+
+/*
+ * Visually hidden but still focusable and still announced: clipping keeps the
+ * input in the layout and the tab order, unlike the source's `display: none`.
+ */
+.checkbox {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * The pill: one element, one background, one radius. The source's 3px border is
+ * reproduced here by making the element 2*border wide and dark, and letting the
+ * knob sit on top of it — the visible ring around the knob is just pill colour.
+ */
+.slider {
+  position: absolute;
+  /* Auto margins centre it in the label, so the wrapper's size and the pill's
+     size are independent and there is no border to shift the knob's origin. */
+  inset: 0;
+  margin: auto;
+  width: var(--tt-track-w);
+  height: var(--tt-track-h);
+  border-radius: var(--tt-radius);
+  background-color: var(--ds-theme-toggle-track-day);
+  transition: background-color 0.3s ease;
+}
+
+.checkbox:checked ~ .slider {
+  background-color: var(--ds-theme-toggle-track-night);
+}
+
+/*
+ * The knob: a solid disc that travels between the ends. The disc itself says
+ * nothing; the bite inside it says which mode is live.
+ *
+ *   checked   -> night pill,  pale disc bitten in the upper right -> crescent
+ *   unchecked -> day pill,    dark disc untouched                 -> plain circle
+ */
+.knob {
+  position: absolute;
+  top: var(--tt-inset);
+  left: var(--tt-inset);
+  width: var(--tt-knob);
+  height: var(--tt-knob);
+  border-radius: 50%;
+  background-color: var(--ds-theme-toggle-sun-ink);
+  /* The bite may stick out past the disc, and the horns must be cut by the disc
+     edge rather than drawn on top of the pill. */
+  overflow: hidden;
+  transition: transform 0.3s ease, background-color 0.3s ease;
+}
+
+.checkbox:checked ~ .slider .knob {
+  /* Checked is dark, and dark is the resting position — no travel. */
+  transform: translateX(0);
+  background-color: var(--ds-theme-toggle-ink);
+}
+
+.checkbox:not(:checked) ~ .slider .knob {
+  /* Unchecked is light, and light is the far end. */
+  transform: translateX(var(--tt-travel));
+}
+
+/*
+ * The bite.
+ *
+ * Sized against the knob rather than in pixels so it stays put if the knob is
+ * ever resized: 76.9% of the diameter, centred on the knob and then pushed
+ * 4.54px up and to the right — both of those are fractions of the knob too.
+ *
+ * Light mode collapses it to `scale(0)`. A scale rather than `display: none`
+ * because the transition needs something to animate; the element stays in the
+ * layout for the same reason.
+ *
+ * Its colour is always the pill's, which is what makes it read as a hole rather
+ * than as a second shape. Because that colour flips with the state, so does the
+ * fill here — a single static colour would leave a stray dot in light mode for
+ * the duration of the scale-down.
+ */
+.knob-bite {
+  --tt-bite: 76.9%;
+  --tt-bite-shift: 4.54px;
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--tt-bite);
+  height: var(--tt-bite);
+  margin: calc(var(--tt-bite) / -2) 0 0 calc(var(--tt-bite) / -2);
+  border-radius: 50%;
+  background-color: var(--ds-theme-toggle-track-day);
+  transform: scale(0);
+  transition: transform 0.3s ease, background-color 0.3s ease;
+}
+
+.checkbox:checked ~ .slider .knob-bite {
+  background-color: var(--ds-theme-toggle-track-night);
+  transform: translate(var(--tt-bite-shift), calc(var(--tt-bite-shift) * -1)) scale(1);
+}
+
+/* Keyboard focus ring, drawn on the visible surface rather than the 1px input. */
+.checkbox:focus-visible ~ .slider {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 3px;
+}
+
+/*
+ * Reduced motion: both states must be instant rather than shortened.
+ * styles.css sets a global `transition-duration: 0.01ms !important` under this
+ * query, which would otherwise leave the knob mid-flight between positions.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .slider,
+  .knob,
+  .knob-bite {
+    transition: none;
+  }
+}
+
+/*
+ * Placement: the switch takes the right edge of the title bar, and any trailing
+ * action group sits immediately after it. Without the second rule the actions'
+ * own `margin-left: auto` would push the switch away from the caption buttons.
+ *
+ * The right margin is the gap to the window's caption buttons. `.topbar` already
+ * reserves their width in its `padding-right`, so this is breathing room on top
+ * of that reservation rather than a guess at their size.
+ */
+.topbar .theme-toggle {
+  margin-left: auto;
+  margin-right: 12px;
+}
+.topbar .theme-toggle + .topbar-actions {
+  margin-left: 4px;
+}

@@ -1,0 +1,51 @@
+appId: dev.unix.app
+productName: Kivo
+copyright: Kivo contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+
+# Skills ship beside the asar so they are readable and replaceable on disk.
+extraResources:
+  - from: skills
+    to: skills
+    filter:
+      - "**/*"
+  # Opaque app icon for the window/taskbar; build/icon.png is the in-app mark.
+  - from: build/app-icon.png
+    to: icon.png
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  # No signing certificate is configured for this local release. Explicitly
+  # disable executable signing/editing so packaging does not require the
+  # optional winCodeSign download.
+  signAndEditExecutable: false
+  signExecutable: false
+  artifactName: Kivo-${version}-setup.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  differentialPackage: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Kivo
+
+linux:
+  target: [AppImage]
+  icon: build/icon.png
+
+mac:
+  target: [dmg]
+  icon: build/icon.png

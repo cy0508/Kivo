@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; script-src 'self' 'unsafe-inline';"
+    />
+    <title>Kivo</title>
+    <script>
+      // Apply the saved palette before first paint so a dark theme never flashes
+      // white. Kept inline and tiny on purpose: a module import here would run
+      // after the first frame.
+      (function () {
+        // Every concrete theme, and which scheme it paints. Kept in sync with
+        // THEME_IDS / PALETTES in src/core/themes.ts by tests/theme-persistence.
+        // A theme missing from this list is silently ignored at boot: the app
+        // would paint the system preference and the picker would look broken.
+        var DARK = ["dark","pine","slate","dusk","ember","zenburn","contrast-dark"];
+        var KNOWN = ["light","dark","mist","rose","sand","lilac","pine","slate","dusk","ember","zenburn","contrast-light","contrast-dark"];
+        var pref = "light";
+        try {
+          // Must match THEME_STORAGE_KEY in src/core/themes.ts.
+          var saved = localStorage.getItem("unix.theme");
+          if (saved === "auto" || KNOWN.indexOf(saved) !== -1) pref = saved;
+        } catch (e) {}
+        var resolved = pref;
+        if (pref === "auto") {
+          resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = resolved;
+        // color-scheme drives native widgets (scrollbars, select popups); without
+        // it a dark theme gets a white scrollbar and white <select> list.
+        document.documentElement.style.colorScheme = DARK.indexOf(resolved) !== -1 ? "dark" : "light";
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

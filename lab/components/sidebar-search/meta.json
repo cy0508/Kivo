@@ -1,0 +1,5 @@
+{
+  "title": "侧栏搜索 · 可收起胶囊",
+  "source": "https://21st.dev/ — search input (expanding pill)",
+  "note": "点右侧圆形按钮展开成 230px 胶囊；Esc 清空 / 收起。配色走 --ds-* token，随主题变化。"
+}

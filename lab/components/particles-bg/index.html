@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>粒子背景 · 聊天区常驻</title>
+    <!-- LAB_STYLE -->
+    <style>
+      /*
+        * 目标：整个聊天区常驻粒子，但交互只认「背景层」。
+        *
+        * 关键点：
+        * 1. 画布是 position:absolute，铺满 .chat-wrap，不响应鼠标（pointer-events: none），
+        *    所以它不会挡住消息、按钮、输入框的点击。
+        * 2. 鼠标坐标用 document 级的 mousemove 拿，但先判断事件目标：
+        *    如果落在「前景」（消息气泡、按钮、输入框、链接……），就把鼠标当成不存在，
+        *    清零连线和推挤。只有落在真正的空白背景上才触发。
+        * 3. 用 elementFromPoint 而不是靠 e.target 的 className 判断，因为深层嵌套的
+        *    span / code 都在前景里；判断方式见 isForeground()。
+        */
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #ffffff;
+        overflow: hidden;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+          "Microsoft YaHei", sans-serif;
+      }
+
+      /* 模拟应用的 .chat-wrap：撑满窗口，内部滚动。 */
+      .chat-wrap {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: #ffffff;
+      }
+
+      /* 背景层：铺满、不接收鼠标。 */
+      .chat-particles {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      #particles-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* 前景层：可滚动，比背景高一层。 */
+      .chat {
+        position: relative;
+        z-index: 1;
+        height: 100%;
+        overflow-y: auto;
+        display: block;
+        /* 关键：前景容器本身不挡住背景的鼠标。 */
+        pointer-events: none;
+      }
+
+      /*
+         * 命中范围要收到「真正的内容块」为止，不能停在这一层。
+         *
+         * 之前给 .chat > * 和 .message-list 全部 auto，等于把 720px 宽的整列
+         * 变成了一块巨大的前景板：行与行之间的空白、消息列表两侧的留白，
+         * 鼠标落上去都算「前景」，于是背景不响应，看起来就像边缘丢了交互。
+         *
+         * 现在只让文字块、气泡、按钮、输入框这些「有实际内容」的东西吃事件，
+         * 消息行 .msg 与列表容器 .message-list 都保持 none，事件穿透到背景。
+         */
+      .msg-body,
+      .user-body,
+      .demo-btn,
+      .demo-input,
+      a {
+        pointer-events: auto;
+      }
+
+      .message-list {
+        width: 100%;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 24px 80px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+
+      .msg {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .msg.user { align-items: flex-end; }
+
+      .msg-role {
+        font-size: 11px;
+        color: #8b949e;
+        letter-spacing: 0.02em;
+      }
+
+      .msg-body {
+        font-size: 15px;
+        line-height: 1.7;
+        color: #1a1a1a;
+        word-break: break-word;
+        max-width: min(100%, 620px);
+      }
+
+      .user-body {
+        background: #f0f1f3;
+        border-radius: 8px;
+        padding: 10px 14px;
+        white-space: pre-wrap;
+        width: fit-content;
+        max-width: 100%;
+        align-self: flex-end;
+      }
+
+      .demo-btn {
+        align-self: flex-start;
+        padding: 7px 14px;
+        border: 1px solid #e3e6ea;
+        border-radius: 7px;
+        background: #ffffff;
+        font-size: 13px;
+        color: #1f2328;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .demo-btn:hover { background: #f6f7f9; }
+
+      .demo-input {
+        width: 100%;
+        max-width: 420px;
+        padding: 9px 12px;
+        border: 1px solid #e3e6ea;
+        border-radius: 7px;
+        font-size: 13px;
+        font-family: inherit;
+        color: #1f2328;
+      }
+
+      .hud {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        z-index: 10;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid #e3e6ea;
+        font-size: 11px;
+        color: #6a737d;
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chat-wrap" id="chatWrap">
+      <div class="chat-particles">
+        <canvas id="particles-canvas"></canvas>
+      </div>
+
+      <div class="chat" id="chat">
+        <div class="message-list">
+          <div class="msg user">
+            <div class="msg-body user-body">帮我把这段课程论文摘要去掉 AI 味，意思别改</div>
+          </div>
+
+          <div class="msg assistant">
+            <span class="msg-role">Kivo</span>
+            <div class="msg-body">
+              好的，我先读一遍原文，再逐句换成日常说法。下面这几处是最明显的模板腔：<br /><br />
+              1. 「基于……的」连续出现三次，读起来像机器翻译；<br />
+              2. 「显著提升」在没有数据支撑时改成具体说法；<br />
+              3. 结尾的「综上所述」整段删掉，你要表达的意思前文已经说完了。
+            </div>
+          </div>
+
+          <div class="msg assistant">
+            <span class="msg-role">Kivo</span>
+            <div class="msg-body">
+              <button type="button" class="demo-btn">在这里放可点击按钮</button>
+            </div>
+          </div>
+
+          <div class="msg user">
+            <div class="msg-body user-body">
+              把鼠标移到这段文字上试试：应该没有连线、点击也不会推挤。
+            </div>
+          </div>
+
+          <div class="msg assistant">
+            <span class="msg-role">Kivo</span>
+            <div class="msg-body">
+              而鼠标移到这几段之间的<b>空白处</b>，就会有连线和点击推挤——那才是背景。
+              <br /><br />
+              <input class="demo-input" placeholder="输入框也是前景，不该触发背景交互" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud" id="hud">backend: 未测</div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var canvas = document.getElementById("particles-canvas");
+        var ctx = canvas.getContext("2d");
+        var wrap = document.getElementById("chatWrap");
+        var chat = document.getElementById("chat");
+        var hud = document.getElementById("hud");
+
+        /*
+         * 降噪后的参数。
+         *
+         * 原组件是 140 个粒子、连线距离 160 —— 那是给整屏 landing page 用的量。
+         * 放进 720px 宽的阅读区里，140 个点两两连线的密度会把文字压在网里，
+         * 这就是你说的「喧宾夺主」。
+         *
+         * 现在按面积算密度：每 1 万像素放 1 个点，并卡在 36~64 之间。
+         * 1600×900 的窗口算出来是 144，被上限卡到 64——不到原来一半。
+         * 连线距离收到 140，网眼更大；透明度 0.16 -> 0.085，粒子 0.62 -> 0.34。
+         */
+        var DENSITY_PER_PIXEL = 1 / 10000;
+        var MIN_COUNT = 36;
+        var MAX_COUNT = 64;
+        var LINK_DISTANCE = 140;
+        var GRAB_DISTANCE = 220;
+        var PUSH_COUNT = 3;
+
+        // 粒子本身更淡、更小；线更细更透明。目标是「能看见，但不抢字」。
+        var PARTICLE_COLOR = "rgba(0,0,0,0.34)";
+        var LINE_OPACITY = 0.085;
+        var GRAB_OPACITY = 0.26;
+
+        var count = MIN_COUNT;
+
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var width = 0;
+        var height = 0;
+        var particles = [];
+        var mouse = { x: null, y: null };
+
+        /*
+         * 判断一个元素是不是「前景」。
+         *
+         * 规则：从命中的元素往上走，只要碰到滚动的 .chat 容器就停；
+         * 中间任何一层带背景、边框、按钮语义，就算前景。
+         *
+         * 为什么要走这一圈：画布 pointer-events:none，所以 elementFromPoint
+         * 永远不会返回它，返回的是背景之上的真实元素。空白处会返回 .chat 本身
+         * 或 .message-list，这两个不算前景。
+         */
+        /*
+         * 判断一个元素是不是「前景」。
+         *
+         * 画布是 pointer-events:none，所以 elementFromPoint 永远返回背景之上的
+         * 真实元素。命中后者时，从这里往上走到滚动容器 .chat 为止，
+         * 只要中间任何一层是真正的内容，就算前景。
+         *
+         * 判定收得很窄，因为「宽泛的前景」正是边缘失去交互的原因：
+         * 之前只要元素有背景色或边框就算前景，结果消息列表的容器、留白块
+         * 全被算进去，大半个屏幕都变成死区。现在只认三类：
+         *   1. 表单/链接/代码这类本身就要交互的元素；
+         *   2. 明确带内容的块（.msg-body / .user-body / .demo-*）；
+         *   3. 含文字且没有子元素的叶子节点。
+         */
+        var FOREGROUND_TAGS = {
+          BUTTON: 1, INPUT: 1, TEXTAREA: 1, SELECT: 1, A: 1,
+          CODE: 1, PRE: 1, IMG: 1, VIDEO: 1, CANVAS: 1, SVG: 1,
+        };
+
+        function isForeground(el) {
+          if (!el) return false;
+          // 画布自身、聊天滚动容器自身 = 背景
+          if (el === canvas || el === chat) return false;
+
+          for (var node = el; node && node !== chat; node = node.parentElement) {
+            if (FOREGROUND_TAGS[node.tagName]) return true;
+
+            var cls = node.classList;
+            if (cls && (cls.contains("msg-body") || cls.contains("user-body") ||
+                        cls.contains("demo-btn") || cls.contains("demo-input") ||
+                        cls.contains("msg-role"))) {
+              return true;
+            }
+
+            // 有文字、且没有子元素的叶子节点：正文段落、行内文本
+            if (node.children.length === 0 &&
+                node.textContent && node.textContent.trim().length > 0) {
+              return true;
+            }
+          }
+
+          return false;
+        }
+
+        function onMouseMove(event) {
+          var target = document.elementFromPoint(event.clientX, event.clientY);
+
+          if (isForeground(target)) {
+            // 鼠标在前景上：背景不响应
+            mouse.x = null;
+            mouse.y = null;
+            hud.textContent = "backend: 前景（背景不响应）";
+            return;
+          }
+
+          mouse.x = event.clientX;
+          mouse.y = event.clientY;
+          hud.textContent = "backend: 背景（" + Math.round(event.clientX) + ", " +
+            Math.round(event.clientY) + "）";
+        }
+
+        document.addEventListener("mousemove", onMouseMove);
+        document.addEventListener("mouseleave", function () {
+          mouse.x = null;
+          mouse.y = null;
+        });
+
+        document.addEventListener("click", function (event) {
+          var target = document.elementFromPoint(event.clientX, event.clientY);
+          // 前景上的点击：不推挤
+          if (isForeground(target)) return;
+
+          for (var i = 0; i < PUSH_COUNT; i++) {
+            particles.push({
+              x: event.clientX,
+              y: event.clientY,
+              vx: (Math.random() - 0.5) * 2.4,
+              vy: (Math.random() - 0.5) * 2.4,
+              r: 0.8 + Math.random() * 1.4,
+            });
+          }
+          while (particles.length > count) particles.shift();
+        });
+
+        function resize() {
+          width = canvas.clientWidth;
+          height = canvas.clientHeight;
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          count = Math.max(MIN_COUNT, Math.min(MAX_COUNT, Math.round(width * height * DENSITY_PER_PIXEL)));
+          seed();
+        }
+
+        function seed() {
+          particles = [];
+          for (var i = 0; i < count; i++) {
+            particles.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              vx: (Math.random() - 0.5) * 0.6,
+              vy: (Math.random() - 0.5) * 0.6,
+              r: 0.8 + Math.random() * 1.4,
+            });
+          }
+        }
+
+        function step() {
+          ctx.clearRect(0, 0, width, height);
+
+          for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+
+            if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); }
+            if (p.x > width) { p.x = width; p.vx = -Math.abs(p.vx); }
+            if (p.y < 0) { p.y = 0; p.vy = Math.abs(p.vy); }
+            if (p.y > height) { p.y = height; p.vy = -Math.abs(p.vy); }
+          }
+
+          ctx.lineWidth = 1;
+          for (var a = 0; a < particles.length; a++) {
+            for (var b = a + 1; b < particles.length; b++) {
+              var p1 = particles[a];
+              var p2 = particles[b];
+              var dx = p1.x - p2.x;
+              var dy = p1.y - p2.y;
+              var dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < LINK_DISTANCE) {
+                var alpha = LINE_OPACITY * (1 - dist / LINK_DISTANCE);
+                ctx.strokeStyle = "rgba(0,0,0," + alpha.toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+              }
+            }
+          }
+
+          if (mouse.x !== null) {
+            for (var c = 0; c < particles.length; c++) {
+              var pc = particles[c];
+              var mx = pc.x - mouse.x;
+              var my = pc.y - mouse.y;
+              var md = Math.sqrt(mx * mx + my * my);
+              if (md < GRAB_DISTANCE) {
+                var ga = GRAB_OPACITY * (1 - md / GRAB_DISTANCE);
+                ctx.strokeStyle = "rgba(0,0,0," + ga.toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.moveTo(pc.x, pc.y);
+                ctx.lineTo(mouse.x, mouse.y);
+                ctx.stroke();
+              }
+            }
+          }
+
+          ctx.fillStyle = PARTICLE_COLOR;
+          for (var d = 0; d < particles.length; d++) {
+            var pd = particles[d];
+            ctx.beginPath();
+            ctx.arc(pd.x, pd.y, pd.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          requestAnimationFrame(step);
+        }
+
+        // 滚轮仍然要能滚：foreground 上的 wheel 被指到了背景，
+        // 所以这里手动把滚轮转给 .chat。
+        document.addEventListener("wheel", function (event) {
+          var target = document.elementFromPoint(event.clientX, event.clientY);
+          if (isForeground(target) && target !== chat && chat.contains(target)) {
+            // 在前景内容里时，正常滚动交给浏览器（.chat 是滚动容器）
+            return;
+          }
+          chat.scrollTop += event.deltaY;
+        }, { passive: true });
+
+        window.addEventListener("resize", resize);
+        resize();
+        requestAnimationFrame(step);
+      })();
+    </script>
+  </body>
+</html>
