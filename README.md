@@ -1,5 +1,7 @@
 # Kivo
 
+**简体中文** | [English](README.en.md)
+
 **面向高校学生的本地 AI 工作台** —— 把模型对话、文件处理、科研绘图、日程编排、论文写作和演示文稿制作放进同一个 Windows 桌面应用。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
