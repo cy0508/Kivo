@@ -117,6 +117,7 @@ scripts/        构建、打包、诊断与截图脚本
 | [SKILLS.md](docs/SKILLS.md) | 技能包格式与编写方式 |
 | [USER-GUIDE.md](docs/USER-GUIDE.md) | 界面、配置与常见操作 |
 | [REVIEW-GUIDE.md](docs/REVIEW-GUIDE.md) | 评审体验路径与常见问题 |
+| [FAQ.md](docs/FAQ.md) | 常见问题与排查顺序 |
 | [KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md) | 已知边界、验证范围、未覆盖能力 |
 | [DELIVERY-NOTES.md](docs/DELIVERY-NOTES.md) | 源码接手说明与本版修复记录 |
 | [OPEN_SOURCE_INVENTORY.md](docs/OPEN_SOURCE_INVENTORY.md) | 开源及第三方资源使用清单 |
