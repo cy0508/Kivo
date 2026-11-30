@@ -1,0 +1,91 @@
+name: Bug 报告
+description: 报告一个可复现的问题，帮助我们定位缺陷
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。提交前请先搜索已有 Issue，避免重复。
+
+        **请勿在 Issue 中粘贴 API Key、完整会话记录、学号姓名等个人信息。**
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 现象描述
+      description: 实际发生了什么？和你的预期有什么差别？
+      placeholder: 例如：在日程编排中导出 ICS 后，日历软件里所有事件都提前了 8 小时。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序写清楚每一步，越具体越好。
+      placeholder: |
+        1. 打开 Kivo，选择「日程编排」
+        2. 上传一份含时间的通知
+        3. 勾选两个节点后点击导出 ICS
+        4. 用 Outlook 打开该文件
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期行为
+      placeholder: 事件时间应与原文一致。
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      description: 问题主要出现在哪一部分？
+      options:
+        - 对话与流式输出
+        - 智能体与提示词
+        - 文件读写与工作区权限
+        - 附件解析（PDF/Office/图片）
+        - 导出（DOCX/PPTX/ICS/图片）
+        - 模型渠道与凭据
+        - 界面与交互
+        - 构建与打包
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Kivo 版本
+      description: 见「设置 → 关于」，或安装包文件名。
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      placeholder: Windows 11 23H2 x64 / 便携包 Kivo-0.1.0-win64.zip
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: 模型渠道类型
+      description: 只填类型即可，不要填写 Base URL 或密钥。
+      options:
+        - 官方接口
+        - 第三方中转
+        - 本地部署（Ollama / vLLM 等）
+        - 未配置渠道（离线路径）
+        - 不确定
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错信息或截图
+      description: 粘贴脱敏后的报错文本；截图请先遮住密钥、路径中的用户名与个人信息。
+      render: shell
+    validations:
+      required: false

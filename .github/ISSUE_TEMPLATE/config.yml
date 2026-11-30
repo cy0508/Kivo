@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 使用问题与配置排查
+    url: https://github.com/cy0508/Kivo/blob/main/docs/REVIEW-GUIDE.md
+    about: 模型渠道配置、启动无响应、图片不生成等问题，先看这里
+  - name: 安全漏洞
+    url: https://github.com/cy0508/Kivo/blob/main/SECURITY.md
+    about: 请勿公开提交安全问题，按 SECURITY.md 的方式私下报告
