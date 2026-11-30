@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -92,5 +92,25 @@ describe("list ordering", () => {
     store.append("first", { role: "user", text: "a" });
     store.append("second", { role: "user", text: "b" });
     expect(store.list()[0]!.id).toBe("second");
+  });
+
+  it("reorders two sends that land in the same millisecond", () => {
+    // The previous test depends on the two appends falling in different
+    // milliseconds — true on a fast local disk, false on a busy CI runner. Pin
+    // the clock so the tie case is always exercised: the touch stamp has to be
+    // strictly increasing, otherwise list() tie-breaks on id and the older
+    // conversation stays on top.
+    write("first", "一", PAST);
+    write("second", "二", PAST);
+    const store = new SessionStore(dir);
+    const frozen = Date.parse("2026-01-01T00:00:00.000Z");
+    const now = vi.spyOn(Date, "now").mockReturnValue(frozen);
+    try {
+      store.append("first", { role: "user", text: "a" });
+      store.append("second", { role: "user", text: "b" });
+      expect(store.list().map((s) => s.id)).toEqual(["second", "first"]);
+    } finally {
+      now.mockRestore();
+    }
   });
 });
