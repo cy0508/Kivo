@@ -798,7 +798,8 @@ export async function send(
   const controller = new AbortController();
   inFlight.set(sessionId, controller);
 
-  const history = toHistory(store.messages(sessionId));
+  const messages = store.messages(sessionId);
+  const history = toHistory(messages);
 
   const attachmentNames = attachments
     .map((item) => typeof item?.name === "string" ? item.name.replace(/[\r\n]/g, " ").slice(0, 180) : "")
@@ -819,6 +820,10 @@ export async function send(
     skills: loadSkillBodies(skillRoot(), agent),
     workspace,
     artifactDir: path.join(DATA_DIR, "generated"),
+    getArtifacts: () => [
+      ...generatedArtifacts.values(),
+      ...messages.flatMap(message => message.role === "assistant" ? message.artifacts ?? [] : []),
+    ],
     trashDir: path.join(DATA_DIR, "trash"),
     onDelta: (text) => emit("delta", text),
     onDone: (_full, result) => {

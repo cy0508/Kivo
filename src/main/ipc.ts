@@ -919,7 +919,8 @@ export function registerIpc() {
       inFlight.set(payload.sessionId, controller);
       turnState.set(payload.sessionId, { text: "", thinking: "", startedAt: Date.now() });
 
-      const history = toHistory(store.messages(payload.sessionId));
+      const messages = store.messages(payload.sessionId);
+      const history = toHistory(messages);
 
       const attachmentNames = attachments
         .map((item) => typeof item?.name === "string" ? item.name.replace(/[\r\n]/g, " ").slice(0, 180) : "")
@@ -945,6 +946,10 @@ export function registerIpc() {
         skills: loadSkillBodies(skillRoot(), agent),
         workspace,
         artifactDir,
+        getArtifacts: () => [
+          ...generatedArtifacts.values(),
+          ...messages.flatMap(message => message.role === "assistant" ? message.artifacts ?? [] : []),
+        ],
         onDelta: emit,
         onDone: (_full: string, result?: { thinking?: string; usage?: import("../core/sessionTypes").TokenUsage }) => {
           turnThinking = result?.thinking ?? turnThinking;

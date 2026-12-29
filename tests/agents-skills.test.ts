@@ -196,7 +196,8 @@ describe("shipped agents", () => {
     expect(slidesPrompt).toContain("ppt-master");
     expect(slidesPrompt).toContain("export_presentation");
     expect(slidesPrompt).toContain("action title");
-    expect(slidesPrompt).toContain("不会把图片嵌入 PPTX");
+    expect(slidesPrompt).toContain("每页一张 PNG 或 JPEG");
+    expect(slidesPrompt).toContain("artifactId");
     expect(slidesPrompt).toContain("不得声称已完成像素级视觉检查");
   });
 
