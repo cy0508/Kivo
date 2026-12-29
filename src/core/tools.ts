@@ -35,6 +35,8 @@ export type ToolContext = {
   roots: readonly string[];
   /** App-owned location for downloadable files produced by export_file. */
   artifactDir?: string;
+  /** Only the current conversation can supply existing image references. */
+  getArtifacts?: () => readonly GeneratedArtifact[];
   /**
    * Aborts long-running work (currently `run_script`).
    *
@@ -234,7 +236,9 @@ export async function exportPresentation(
     return { ok: false, error: `演示规格过长，上限 ${MAX_PRESENTATION_SPEC_CHARS} 个字符` };
   }
   try {
-    const result = await createPresentationArtifact(ctx.artifactDir, { filename, specJson });
+    const result = await createPresentationArtifact(ctx.artifactDir, {
+      filename, specJson, workspace: ctx.workspace, artifacts: ctx.getArtifacts?.(),
+    });
     return { ok: true, content: result.content, artifact: result.artifact };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };

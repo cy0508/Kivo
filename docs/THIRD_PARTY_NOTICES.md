@@ -4,7 +4,7 @@
 
 ## 运行时依赖
 
-pi-agent-core、pi-ai、Electron、React、react-dom、react-markdown、mentions-react、docx、officeparser、pptxgenjs 均以 MIT 许可使用，版权与许可全文见 `NOTICE.md` 与随包 `LICENSE`。
+pi-agent-core、pi-ai、Electron、React、react-dom、react-markdown、mentions-react、docx、image-size、officeparser、pptxgenjs 均以 MIT 许可使用，版权与许可全文见 `NOTICE.md` 与随包 `LICENSE`。
 
 ## 参考项目（仅阅读思路，未复制代码）
 

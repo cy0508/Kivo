@@ -10,6 +10,7 @@
 | @earendil-works/pi-ai | 1.3.0 | MIT | 多厂商模型传输适配 | 仅作为传输层，模型配置、权限与工作流自研 |
 | @skyastrall/mentions-react | 0.5.0 | MIT | 输入框提及交互 | 在产品 UI 中集成 |
 | docx | 9.14.0 | MIT | DOCX 文档生成 | 使用库 API 生成产品文档 |
+| image-size | 2.0.4 | MIT | 读取 PNG 和 JPEG 尺寸 | PPTX 图片来源校验、像素预算与版面适配自研 |
 | officeparser | 8.2.0 | MIT | 常见 Office/PDF 文档内容提取 | 附件选择、边界、提示和后续流程自研 |
 | pptxgenjs | 4.0.1 | MIT | PPTX 文件生成 | 演示文稿工作流和内容组织自研 |
 | react / react-dom | 19.3.1 | MIT | 界面渲染 | 界面组件全部自研 |

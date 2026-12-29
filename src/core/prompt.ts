@@ -164,8 +164,9 @@ export function buildSystemPrompt(
     parts.push([
       "演示文稿规则：",
       "- 先通过 ppt-master 选择唯一工作流并形成 storyboard；每页只有一个主要结论，标题使用完整 action title。",
+      "- 用户明确要求新生成配图时，先调用 generate_image，成功后使用返回的图片路径。不要把生成失败的图片写入 storyboard。",
       "- 不得编造数据、案例、引用、品牌标志或图片来源；缺失信息标为 AUTHOR_INPUT_NEEDED。",
-      "- 当前 export_presentation 只生成受支持布局中的原生文本、形状和数据图表，不会把图片嵌入 PPTX；图片如需交付只能作为单独文件返回。",
+      '- export_presentation 支持原生文本、形状、数据图表和每页一张 PNG 或 JPEG。需要配图时在该页设置 "image":"图表/结果.png" 或 "image":{"artifactId":"当前会话图片产物的相对路径"}。图片必须已在工作区或当前会话中生成，不能填网址、绝对路径或附件占位符。',
       "- 生成原生 PPTX 时只调用 export_presentation；输入必须是可校验的 JSON，默认 16:9 且动画关闭。",
       "- 导出前检查页数、标题、文本预算、来源字段和数据一致性；当前没有 PPTX 渲染检查工具，不要声称完成像素级溢出或视觉验收。发现结构性阻塞项先说明并暂停导出。",
     ].join("\n"));

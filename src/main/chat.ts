@@ -34,6 +34,7 @@ export type ChatDeps = {
   skills: SkillBodies;
   workspace: string;
   artifactDir?: string;
+  getArtifacts?: () => readonly GeneratedArtifact[];
   onDelta: (text: string) => void;
   onDone: (full: string, result?: { thinking?: string; usage?: TokenUsage }) => void;
   onError: (message: string) => void;
@@ -286,6 +287,7 @@ export async function runOfflineTurn(deps: ChatDeps, prompt: string): Promise<st
     workspace: deps.workspace,
     roots: deps.agent.roots,
     artifactDir: deps.artifactDir,
+    getArtifacts: deps.getArtifacts,
     // Forwarded so a stopped turn also stops any script it started.
     signal: deps.signal,
     trashDir: deps.trashDir,
@@ -454,6 +456,7 @@ async function runAgentTurnInner(
     workspace: deps.workspace,
     roots: deps.agent.roots,
     artifactDir: deps.artifactDir,
+    getArtifacts: deps.getArtifacts,
     signal: deps.signal,
     trashDir: deps.trashDir,
     saveSchedule: deps.saveSchedule,

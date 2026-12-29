@@ -19,6 +19,7 @@ export type PresentationData = {
 
 export type PresentationSlide = {
   layout: PresentationLayout;
+  image?: string | { artifactId: string };
   actionTitle: string;
   body: string[];
   sources: string[];
@@ -91,6 +92,15 @@ function parseData(value: unknown): PresentationData | undefined {
   return { labels, values, ...(series ? { series } : {}), ...(unit ? { unit } : {}) };
 }
 
+function parseImage(value: unknown, label: string): PresentationSlide["image"] {
+  if (value === undefined) return undefined;
+  if (typeof value === "string") return stringValue(value, label, 512, true);
+  if (isRecord(value) && Object.keys(value).length === 1 && "artifactId" in value) {
+    return { artifactId: stringValue(value.artifactId, `${label}.artifactId`, 512, true)! };
+  }
+  throw new Error(`${label} 必须是工作区相对路径或含 artifactId 的对象`);
+}
+
 function parseSlide(value: unknown, index: number): PresentationSlide {
   if (!isRecord(value)) throw new Error(`slides[${index}] 必须是对象`);
   const layout = stringValue(value.layout, `slides[${index}].layout`, 30, true) as string;
@@ -105,6 +115,7 @@ function parseSlide(value: unknown, index: number): PresentationSlide {
   const quote = stringValue(value.quote, `slides[${index}].quote`, 700);
   const attribution = stringValue(value.attribution, `slides[${index}].attribution`, 180);
   const data = parseData(value.data);
+  const image = parseImage(value.image, `slides[${index}].image`);
   const totalChars = [...body, ...left, ...right, quote ?? "", attribution ?? ""].join(" ").length;
   if (totalChars > MAX_BODY_CHARS) throw new Error(`slides[${index}] 文本过多，上限 ${MAX_BODY_CHARS} 个字符`);
   if (layout === "two-column" && left.length === 0 && right.length === 0) {
@@ -117,6 +128,7 @@ function parseSlide(value: unknown, index: number): PresentationSlide {
     actionTitle,
     body,
     sources,
+    ...(image ? { image } : {}),
     ...(left.length ? { left } : {}),
     ...(right.length ? { right } : {}),
     ...(quote ? { quote } : {}),

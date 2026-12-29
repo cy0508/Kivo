@@ -128,16 +128,17 @@ export function buildTools(agent: AgentDef, ctx: ToolContext): AgentTool<any>[] 
   }
 
   if (has("export_presentation")) {
+    const exportCtx = has("read") ? ctx : { ...ctx, workspace: "", getArtifacts: undefined };
     tools.push(
       wrap("export_presentation", "导出演示文稿", "根据声明式 JSON 生成可编辑的 16:9 原生 PPTX，并保留 storyboard JSON 供复查。导出前会校验布局、标题、文本预算和数据字段。", {
         type: "object",
         properties: {
           filename: str("不带扩展名的文件名"),
-          spec: str("PresentationSpec JSON 字符串"),
+          spec: str("PresentationSpec JSON 字符串。每页可选 image 为工作区相对路径，或 { artifactId: 当前会话图片产物的 path }，支持 PNG、JPEG。"),
         },
         required: ["filename", "spec"],
         additionalProperties: false,
-      }, (a) => impl.exportPresentation(ctx, String(a.filename), String(a.spec))),
+      }, (a) => impl.exportPresentation(exportCtx, String(a.filename), String(a.spec))),
     );
   }
 
